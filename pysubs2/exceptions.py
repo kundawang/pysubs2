@@ -1,8 +1,11 @@
 from typing import Any
 
+from .time import ms_to_str
+
 __all__ = [
     "FormatAutodetectionError",
     "Pysubs2Error",
+    "RetimeError",
     "UnknownFPSError",
     "UnknownFileExtensionError",
     "UnknownFormatIdentifierError",
@@ -82,3 +85,31 @@ class FormatAutodetectionError(Pysubs2Error):
 
     def __reduce__(self) -> Any:
         return self.__class__, (self.content, self.formats)
+
+
+class RetimeError(Pysubs2Error):
+    """
+    A subtitle event cannot be retimed safely.
+
+    This exception is raised by :meth:`SSAFile.retime()` when an event
+    contains time-related ASS override tags (eg. ``\\move``, ``\\fad``,
+    ``\\fade``, ``\\t`` or karaoke tags) and its time interval spans
+    multiple retiming segments. Since each segment has its own time scale,
+    the tag times could not be adjusted unambiguously and retiming the
+    event would silently misalign its animated effects.
+
+    Attributes:
+        event: The offending :class:`SSAEvent` (with original timestamps).
+        index (int): Position of the event in :attr:`SSAFile.events`.
+    """
+
+    def __init__(self, event: Any, index: int) -> None:
+        self.event = event
+        self.index = index
+        msg = (f"Event #{index} ({ms_to_str(event.start, fractions=True)} --> "
+               f"{ms_to_str(event.end, fractions=True)}) contains time-related override tags "
+               f"and spans multiple retiming segments; retiming it would misalign the tags")
+        super().__init__(msg)
+
+    def __reduce__(self) -> Any:
+        return self.__class__, (self.event, self.index)

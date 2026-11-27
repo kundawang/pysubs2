@@ -2,7 +2,7 @@
 
 import io
 import logging
-from collections.abc import Iterable, Iterator, MutableSequence
+from collections.abc import Iterable, Iterator, MutableSequence, Sequence
 from itertools import chain
 from pathlib import Path
 from typing import Any, ClassVar, Literal, TextIO, Unpack, overload, override
@@ -977,6 +977,79 @@ class SSAFile(MutableSequence[SSAEvent]):
         for line in self:
             line.start = int(round(line.start * ratio))
             line.end = int(round(line.end * ratio))
+
+    def retime(self, anchors: Sequence[tuple[IntOrFloat, IntOrFloat]]) -> None:
+        """
+        Retime all subtitles using a piecewise-linear mapping given by time anchors.
+
+        Use this when subtitles drift gradually with respect to the video
+        (eg. the audio track is slightly faster in its second half), so that
+        neither :meth:`SSAFile.shift()` nor :meth:`SSAFile.transform_framerate()`
+        can align both the beginning and the end. Each anchor is a
+        ``(source_ms, target_ms)`` pair saying "a subtitle timestamp of
+        ``source_ms`` in the current file should become ``target_ms``".
+        Between anchors, timestamps are mapped linearly; outside the
+        outermost anchors, the slope of the nearest segment is extrapolated.
+
+        Both source and target anchor times must be strictly increasing
+        (duplicate or out-of-order anchors are rejected). Since the mapping
+        is continuous and strictly increasing, event order is preserved,
+        output timestamps are monotonic, events that cross an anchor keep
+        a continuous duration relationship, and adjacent events that share
+        an endpoint stay adjacent after retiming. Event text, styles and
+        order are otherwise unchanged. Zero-length events remain zero-length.
+
+        Time-related ASS override tags (``\\move``, ``\\fad``, ``\\fade``,
+        ``\\t`` and karaoke tags) of events that lie within a single mapping
+        segment are rescaled by that segment's time scale, so animated
+        effects stay in sync. An event that contains such tags *and* spans
+        multiple mapping segments cannot be retimed unambiguously; in that
+        case :exc:`pysubs2.exceptions.RetimeError` is raised and the file
+        is left unmodified, rather than silently misaligning the effects.
+
+        Arguments:
+            anchors: Sequence of ``(source_ms, target_ms)`` pairs, ordered
+                by source time. Values are in milliseconds (int or float).
+
+        Raises:
+            ValueError: Less than two anchors, or duplicate/out-of-order
+                source or target anchor times.
+            pysubs2.exceptions.RetimeError: An event with time-related
+                override tags spans multiple mapping segments.
+
+        Example:
+            >>> subs = SSAFile()
+            >>> subs.append(SSAEvent(start=90000, end=120000))
+            >>> subs.retime([(0, 0), (60000, 60000), (120000, 118000)])
+            >>> subs[0].start, subs[0].end
+            (89000, 118000)
+
+        """
+        from .exceptions import RetimeError
+        from .retime import (
+            AnchorTimeMap,
+            has_timed_override_tags,
+            scale_timed_override_tags,
+        )
+
+        tmap = AnchorTimeMap(anchors)
+
+        # Preflight check: refuse to silently misalign timed override tags.
+        # This runs before any mutation so the file is left intact on error.
+        for i, ev in enumerate(self.events):
+            if tmap.crossed_anchors(ev.start, ev.end) and has_timed_override_tags(ev.text):
+                raise RetimeError(ev, i)
+
+        for ev in self.events:
+            new_start = int(round(tmap.map(ev.start)))
+            # Rounding is monotonic, so this clamp is only a safety net
+            # for degenerate events with end < start.
+            new_end = max(new_start, int(round(tmap.map(ev.end))))
+            if has_timed_override_tags(ev.text):
+                segment = tmap.segment_index((ev.start + ev.end) / 2)
+                ev.text = scale_timed_override_tags(ev.text, tmap.slope(segment))
+            ev.start = new_start
+            ev.end = new_end
 
     # ------------------------------------------------------------------------
     # Working with styles

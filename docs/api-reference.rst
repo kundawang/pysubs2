@@ -41,6 +41,7 @@ Retiming subtitles
 
 .. automethod:: SSAFile.shift
 .. automethod:: SSAFile.transform_framerate
+.. automethod:: SSAFile.retime
 
 Working with styles
 ~~~~~~~~~~~~~~~~~~~

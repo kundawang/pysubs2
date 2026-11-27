@@ -1,6 +1,13 @@
 Release Notes
 =============
 
+**unreleased**
+
+- Added :meth:`pysubs2.SSAFile.retime()` for retiming subtitles with multiple time anchors
+  (piecewise-linear time mapping), including rescaling of time-related ASS override tags
+  (``\move``, ``\fad``, ``\fade``, ``\t``, karaoke) within a single mapping segment
+  and explicit ``pysubs2.exceptions.RetimeError`` for events whose timed tags span segments
+
 **1.8.1** --- released on 2026-03-19
 
 - TMP subtitle writer now supports newlines, patch by CK-Explorer (https://github.com/CK-Explorer)
