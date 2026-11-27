@@ -220,3 +220,9 @@ OpenAI Whisper (API)
 
 Transcripts from the `OpenAI Whisper library <https://github.com/openai/whisper>`_
 can be directly imported using :func:`pysubs2.load_from_whisper`.
+
+When the transcript was produced with ``word_timestamps=True``, pass ``group_words=True``
+to split segments into shorter cues based on word timing. Grouping is controlled by
+``max_pause`` (maximum silence within a cue, in seconds) and ``max_chars`` (maximum
+number of visible characters). Segments without word timing keep the default behavior
+of one cue per segment.

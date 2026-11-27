@@ -1,3 +1,5 @@
+import copy
+
 import pytest
 
 import pysubs2
@@ -116,6 +118,116 @@ def test_read_whisper_segments_list() -> None:
     assert e2.start == 7600
     assert e2.end == 36600
     assert e2.text == "ask what you can do for your country."
+
+
+WORD_TRANSCRIPT = {
+    "segments": [{
+        "start": 0.0,
+        "end": 3.0,
+        "text": " Hello world. Again",
+        "words": [
+            {"word": " Hello", "start": 0.0004, "end": 0.5004},
+            {"word": " world.", "start": 0.5006, "end": 0.9996},
+            {"word": " Again", "start": 2.0004, "end": 2.4996},
+        ],
+    }],
+}
+
+
+def test_load_from_whisper_words_groups_on_pause() -> None:
+    subs = pysubs2.load_from_whisper(WORD_TRANSCRIPT, group_words=True)
+
+    assert len(subs) == 2
+
+    e1, e2 = subs
+    # Cue boundaries come from the first/last word and are rounded to milliseconds.
+    assert (e1.start, e1.end) == (0, 1000)
+    assert e1.text == "Hello world."
+    assert (e2.start, e2.end) == (2000, 2500)
+    assert e2.text == "Again"
+
+
+def test_load_from_whisper_words_grouping_is_opt_in() -> None:
+    subs = pysubs2.load_from_whisper(WORD_TRANSCRIPT)
+
+    assert len(subs) == 1
+    e1, = subs
+    assert (e1.start, e1.end) == (0, 3000)
+    assert e1.text == "Hello world. Again"
+
+
+def test_load_from_whisper_words_max_chars() -> None:
+    subs = pysubs2.load_from_whisper(WORD_TRANSCRIPT, group_words=True, max_pause=None, max_chars=10)
+
+    assert [e.text for e in subs] == ["Hello", "world.", "Again"]
+    assert [(e.start, e.end) for e in subs] == [(0, 500), (501, 1000), (2000, 2500)]
+
+
+def test_load_from_whisper_words_falls_back_without_words() -> None:
+    segments = copy.deepcopy(TRANSCRIBE_RESULT["segments"])
+    for segment in segments:
+        segment.pop("words", None)
+
+    subs = pysubs2.load_from_whisper(segments, group_words=True)  # type: ignore[arg-type]
+
+    assert len(subs) == 2
+    assert subs[0].text == "And so my fellow Americans ask not what your country can do for you,"
+    assert subs[1].text == "ask what you can do for your country."
+
+
+def test_load_from_whisper_words_does_not_modify_input() -> None:
+    original = copy.deepcopy(WORD_TRANSCRIPT)
+    pysubs2.load_from_whisper(WORD_TRANSCRIPT, group_words=True)
+    assert WORD_TRANSCRIPT == original
+
+
+def test_load_from_whisper_words_timing_edge_cases() -> None:
+    segments = [{
+        "start": 10.0,
+        "end": 20.0,
+        "text": " out of bounds reversed overlap empty",
+        "words": [
+            # Out of bounds: clamped to the segment.
+            {"word": " out", "start": 5.0, "end": 11.0},
+            {"word": " of", "start": 19.0, "end": 25.0},
+            # Reversed timestamps: zero-duration word.
+            {"word": " bounds", "start": 13.0, "end": 12.0},
+            # Overlapping word: starts when the previous word ends.
+            {"word": " reversed", "start": 12.5, "end": 14.0},
+            # Empty word: ignored.
+            {"word": "   ", "start": 14.0, "end": 14.0},
+            {"word": " overlap", "start": 15.0, "end": 16.0},
+            {"word": " empty", "start": 17.0, "end": 18.0},
+        ],
+    }]
+
+    subs = pysubs2.load_from_whisper(segments, group_words=True, max_pause=None, max_chars=None)
+
+    assert len(subs) == 1
+    e1, = subs
+    assert (e1.start, e1.end) == (10_000, 20_000)
+    assert e1.text == "out of bounds reversed overlap empty"
+
+
+def test_load_from_whisper_words_do_not_cross_segments() -> None:
+    segments = [
+        {"start": 0.0, "end": 1.0, "text": " Hello",
+         "words": [{"word": " Hello", "start": 0.0, "end": 1.0}]},
+        {"start": 1.0, "end": 2.0, "text": " world",
+         "words": [{"word": " world", "start": 1.0, "end": 2.0}]},
+    ]
+
+    subs = pysubs2.load_from_whisper(segments, group_words=True, max_pause=None, max_chars=None)
+
+    # Even though there is no pause and few characters, the cues stay separate.
+    assert [(e.start, e.end, e.text) for e in subs] == [(0, 1000, "Hello"), (1000, 2000, "world")]
+
+
+def test_load_from_whisper_words_invalid_options() -> None:
+    with pytest.raises(ValueError, match="max_pause"):
+        pysubs2.load_from_whisper(WORD_TRANSCRIPT, group_words=True, max_pause=-1.0)
+    with pytest.raises(ValueError, match="max_chars"):
+        pysubs2.load_from_whisper(WORD_TRANSCRIPT, group_words=True, max_chars=0)
 
 
 def test_parse_whisper_jax() -> None:
