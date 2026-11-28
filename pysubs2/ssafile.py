@@ -16,7 +16,7 @@ from .formats.subrip import SubripFormat
 from .formats.substation import SubstationFormat
 from .formats.tmp import TmpFormat
 from .formats.ttml import TTMLFormat
-from .formats.webvtt import WebVTTFormat
+from .formats.webvtt import WebVTTFormat, WebVTTRegion, WebVTTStyle
 from .formats.whisper import WhisperJAXFormat
 from .ssaevent import SSAEvent
 from .ssastyle import SSAStyle
@@ -50,6 +50,12 @@ class SSAFile(MutableSequence[SSAEvent]):
         graphics_opaque: Dict with embedded images, ie. ``[Graphics]``.
         fps: Framerate used when reading the file, if applicable.
         format: Format of source subtitle file, if applicable, eg. ``"srt"``.
+        vtt_regions: WebVTT-only, list of :class:`pysubs2.formats.webvtt.WebVTTRegion`
+            parsed from REGION blocks (empty for non-WebVTT files).
+        vtt_styles: WebVTT-only, list of :class:`pysubs2.formats.webvtt.WebVTTStyle`
+            parsed from STYLE blocks (empty for non-WebVTT files).
+        vtt_header_lines: WebVTT-only, free-form lines following the ``WEBVTT``
+            signature line (eg. the HLS ``X-TIMESTAMP-MAP`` line), preserved verbatim.
 
     """
 
@@ -66,6 +72,9 @@ class SSAFile(MutableSequence[SSAEvent]):
     graphics_opaque: dict[str, Any]
     fps: float | None
     format: str | None
+    vtt_regions: list[WebVTTRegion]
+    vtt_styles: list[WebVTTStyle]
+    vtt_header_lines: list[str]
 
     def __init__(self) -> None:
         self.events = []
@@ -76,6 +85,9 @@ class SSAFile(MutableSequence[SSAEvent]):
         self.graphics_opaque = {}
         self.fps = None
         self.format = None
+        self.vtt_regions = []
+        self.vtt_styles = []
+        self.vtt_header_lines = []
 
     # ------------------------------------------------------------------------
     # I/O methods - overloads per format

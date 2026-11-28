@@ -105,8 +105,16 @@ Example file::
 WebVTT
 ~~~~~~
 
-Time-based format similar to SubRip, format identifier is ``"vtt"``. Currently implemented
-as a flavour of SubRip, with no extra support for WebVTT-specific features like styles or subtitle alignment.
+Time-based format similar to SubRip, format identifier is ``"vtt"``. In addition to cue text,
+WebVTT ``REGION`` and ``STYLE`` blocks are read and written, as well as cue settings (including
+the ``region:`` reference). Regions and styles are stored on the :class:`pysubs2.SSAFile`
+in ``vtt_regions`` (list of :class:`pysubs2.formats.webvtt.WebVTTRegion`) and ``vtt_styles``
+(list of :class:`pysubs2.formats.webvtt.WebVTTStyle`); cue settings are stored on the
+:class:`pysubs2.SSAEvent` as :attr:`pysubs2.SSAEvent.vtt_region` and
+:attr:`pysubs2.SSAEvent.vtt_settings`. Free-form header lines (eg. the HLS
+``X-TIMESTAMP-MAP``) are preserved in ``vtt_header_lines``. Unknown but syntactically valid
+settings are preserved verbatim; malformed input emits :class:`pysubs2.warnings.Pysubs2Warning`
+subclasses instead of raising.
 `Link to WebVTT specification <https://developer.mozilla.org/en-US/docs/Web/API/WebVTT_API>`_, official name is
 "Web Video Text Tracks Format".
 Implemented in :class:`pysubs2.formats.webvtt.WebVTTFormat`.
@@ -115,8 +123,18 @@ Example file::
 
     WEBVTT
 
+    REGION
+    id:top
+    width:40%
+    lines:3
+
+    STYLE
+    ::cue {
+      color: red;
+    }
+
     1
-    00:00:00.000 --> 00:01:00.000
+    00:00:00.000 --> 00:01:00.000 region:top
     Example subtitle
 
 .. versionchanged:: 1.0.0

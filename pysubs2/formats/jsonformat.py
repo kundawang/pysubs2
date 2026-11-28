@@ -60,7 +60,12 @@ class JSONFormat(FormatBase):
                 else:
                     setattr(sty, k, v)
 
-        subs.events = [SSAEvent(**fields) for fields in data["events"]]
+        subs.events = []
+        for fields in data["events"]:
+            # JSON has no tuples, restore the ordered cue-setting pairs as tuples.
+            if "vtt_settings" in fields:
+                fields = {**fields, "vtt_settings": tuple(tuple(pair) for pair in fields["vtt_settings"])}
+            subs.events.append(SSAEvent(**fields))
 
     @classmethod
     def to_file(cls, subs: "SSAFile", fp: TextIO, format_: str, **kwargs: Unpack[WriterArgs]) -> None:

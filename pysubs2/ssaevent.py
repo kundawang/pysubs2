@@ -37,6 +37,11 @@ class SSAEvent:
         marginv: Vertical margin
         effect: Line effect
         type: Line type (Dialogue/Comment)
+        vtt_region: WebVTT-only, id of the REGION referenced by this cue (``region:`` cue setting),
+            or None when the cue does not reference a region.
+        vtt_settings: WebVTT-only, other cue settings (eg. ``line``, ``position``, ``align``)
+            as ordered ``(name, value)`` pairs; the ``region`` setting is stored in
+            :attr:`vtt_region` instead. Unknown but syntactically valid settings are preserved.
 
     """
     OVERRIDE_SEQUENCE: ClassVar[re.Pattern[str]] = re.compile(r"{[^}]*}")
@@ -53,6 +58,8 @@ class SSAEvent:
     marginv: int = 0
     effect: str = ""
     type: Literal["Dialogue", "Comment"] = "Dialogue"
+    vtt_region: str | None = None
+    vtt_settings: tuple[tuple[str, str], ...] = ()
 
     @property
     def FIELDS(self) -> frozenset[str]:

@@ -59,7 +59,7 @@ class SubripFormat(FormatBase):
             # disambiguation vs. SSA/ASS
             return None
 
-        if text.lstrip().startswith("WEBVTT"):
+        if text.lstrip("\ufeff \t\r\n").startswith("WEBVTT"):
             # disambiguation vs. WebVTT
             return None
 
