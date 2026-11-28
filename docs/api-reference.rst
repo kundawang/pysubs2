@@ -54,6 +54,21 @@ Misc methods
 .. automethod:: SSAFile.remove_miscellaneous_events
 .. automethod:: SSAFile.equals
 .. automethod:: SSAFile.sort
+.. automethod:: SSAFile.check_override_tags
+
+
+``pysubs2.tags`` --- validation of ASS override tags
+----------------------------------------------------
+
+Read-only checks for malformed override tags in event texts. The checks never
+modify the events -- see :func:`pysubs2.tags.check_override_tags` for details.
+
+.. autofunction:: pysubs2.tags.check_override_tags
+
+.. autoclass:: pysubs2.tags.TagIssue
+   :members:
+
+.. autoenum:: pysubs2.tags.TagIssueCategory
 
 
 ``SSAEvent`` --- one subtitle

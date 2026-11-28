@@ -2,12 +2,15 @@ import io
 from itertools import chain
 from pathlib import Path
 import logging
-from typing import Optional, Iterable, Any, overload, Iterator, TextIO, MutableSequence
+from typing import TYPE_CHECKING, Optional, Iterable, Any, overload, Iterator, TextIO, MutableSequence
 
 from .common import IntOrFloat, PathOrStr
 from .ssaevent import SSAEvent
 from .ssastyle import SSAStyle
 from .time import make_time, ms_to_str
+
+if TYPE_CHECKING:
+    from .tags import TagIssue
 
 
 class SSAFile(MutableSequence[SSAEvent]):
@@ -445,6 +448,26 @@ class SSAFile(MutableSequence[SSAEvent]):
         Return list of events excluding SSA comment lines and lines with SSA drawing tags
         """
         return [e for e in self if e.is_text]
+
+    def check_override_tags(self, include_comments: bool = False) -> list["TagIssue"]:
+        """
+        Check ASS override tags without modifying events.
+
+        See :func:`pysubs2.tags.check_override_tags` for full description.
+        This is a read-only check: no event text, style or timestamp is
+        rewritten.
+
+        Arguments:
+            include_comments: When ``False`` (the default), comment events
+                are skipped.
+
+        Returns:
+            List of :class:`pysubs2.tags.TagIssue` objects, ordered by event
+            index and then by text offset.
+
+        """
+        from .tags import check_override_tags
+        return check_override_tags(self, include_comments=include_comments)
 
     def equals(self, other: "SSAFile") -> bool:
         """

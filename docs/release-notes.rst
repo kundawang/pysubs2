@@ -1,6 +1,15 @@
 Release Notes
 =============
 
+**Unreleased**
+
+- Added read-only validation of ASS override tags: :func:`pysubs2.check_override_tags`
+  (also available as :meth:`SSAFile.check_override_tags`) reports malformed override
+  blocks, bad arguments of common tags (``\pos``, ``\move``, ``\fad``, ``\fade``,
+  ``\t``, ``\clip``/``\iclip``), ``\r`` references to missing styles and relative
+  times outside the event duration, with event index and text offset. Events are
+  never rewritten; unknown extension tags and plain text are left alone.
+
 **1.8.1** --- released on 2026-03-19
 
 - TMP subtitle writer now supports newlines, patch by CK-Explorer (https://github.com/CK-Explorer)
