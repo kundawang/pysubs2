@@ -24,6 +24,13 @@ pysubs2 --shift 0.3s *.srt
 pysubs2 --to srt *.ass
 ```
 
+You can also run a readability quality check (short events, excessive characters
+per second, small gaps and overlapping subtitles) without modifying any files:
+
+```bash
+pysubs2 --qc *.ass
+```
+
 ```python
 import pysubs2
 subs = pysubs2.load("my_subtitles.ass", encoding="utf-8")
@@ -31,6 +38,9 @@ subs.shift(s=2.5)
 for line in subs:
     line.text = "{\\be1}" + line.text
 subs.save("my_subtitles_edited.ass")
+
+report = subs.readability_qc()  # deterministic QC report, events unchanged
+print(report.to_text())
 ```
 
 To learn more, please [see the documentation](http://pysubs2.readthedocs.io).

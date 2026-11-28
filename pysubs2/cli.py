@@ -119,6 +119,19 @@ class Pysubs2CLI:
         extra_sub_options.add_argument("--sub-no-write-fps-declaration", action="store_true",
                                        help="(output) omit writing FPS as first zero-length subtitle")
 
+        qc_options = parser.add_argument_group("quality control (readability check)")
+        qc_options.add_argument("--qc", action="store_true",
+                                help="Run a readability quality check and print a report instead of "
+                                     "converting/saving files. No files are modified. The exit code is "
+                                     "non-zero when the report contains violations.")
+        qc_options.add_argument("--qc-min-duration", metavar="MS", type=positive_float, default=1000.0,
+                                help="Minimum event duration in milliseconds (default: 1000)")
+        qc_options.add_argument("--qc-max-cps", metavar="CPS", type=positive_float, default=20.0,
+                                help="Maximum visible characters per second (default: 20)")
+        qc_options.add_argument("--qc-min-gap", metavar="MS", type=positive_float, default=40.0,
+                                help="Minimum gap between consecutive visible events in milliseconds "
+                                     "(default: 40; touching events are reported separately)")
+
     def __call__(self, argv: list[str]) -> int:
         try:
             return self.main(argv)
@@ -132,7 +145,7 @@ class Pysubs2CLI:
 
         if args.verbose:
             logging.basicConfig(level=logging.DEBUG)
-        
+
         output_dir: Path | None = args.output_dir
 
         if output_dir is not None and not output_dir.exists():
@@ -153,6 +166,9 @@ class Pysubs2CLI:
             extra_output_args["write_fps_declaration"] = False
         logger.debug("Extra arguments to SSAFile.from_file(): %r", extra_input_args)
         logger.debug("Extra arguments to SSAFile.to_file(): %r", extra_output_args)
+
+        if args.qc:
+            return self.run_qc(args, extra_input_args)
 
         input_paths: list[Path] = args.files
         if input_paths:
@@ -200,6 +216,50 @@ class Pysubs2CLI:
             errors += 1
 
         return 0 if errors == 0 else 1
+
+    def run_qc(self, args: argparse.Namespace, extra_input_args: dict[str, Any]) -> int:
+        from .qc import QCThresholds
+
+        thresholds = QCThresholds(
+            min_duration_ms=args.qc_min_duration,
+            max_cps=args.qc_max_cps,
+            min_gap_ms=args.qc_min_gap,
+        )
+
+        def check(subs: SSAFile, label: str) -> int:
+            report = subs.readability_qc(thresholds)
+            print(f"=== Readability QC: {label} ===")
+            print(report.to_text())
+            print()
+            return 1 if report.has_violations else 0
+
+        exit_code = 0
+        input_paths: list[Path] = args.files
+
+        if input_paths:
+            for inpath in input_paths:
+                if not inpath.exists():
+                    print(f"Skipping {inpath} (does not exist)")
+                    exit_code = 1
+                elif not inpath.is_file():
+                    print(f"Skipping {inpath} (not a file)")
+                    exit_code = 1
+                else:
+                    with inpath.open("r", encoding=args.input_enc,
+                                     errors=args.enc_error_handling) as infile:
+                        subs = SSAFile.from_file(infile, args.input_format, args.fps,
+                                                 **extra_input_args)
+                    exit_code = max(exit_code, check(subs, str(inpath)))
+        elif not sys.stdin.isatty():
+            infile = TextIOWrapper(sys.stdin.buffer, encoding=args.input_enc,
+                                   errors=args.enc_error_handling)
+            subs = SSAFile.from_file(infile, args.input_format, args.fps, **extra_input_args)
+            exit_code = check(subs, "<standard input>")
+        else:
+            self.parser.print_help()
+            exit_code = 1
+
+        return exit_code
 
     @staticmethod
     def process(subs: SSAFile, args: argparse.Namespace) -> None:

@@ -419,3 +419,75 @@ def test_win1250_passthrough_with_surrogateescape(tmp_path: Any) -> None:
         output_bytes = fp.read().replace(b"\r", b"")
 
     assert input_bytes_win1250 == output_bytes
+
+
+QC_TEST_ASS = r"""
+[Script Info]
+ScriptType: v4.00+
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:02.00,Default,,0,0,0,,{\i1}Hello\Nworld!{\i0}
+Comment: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,ignored comment
+Dialogue: 0,0:00:02.00,0:00:02.30,Default,,0,0,0,,This is a very long line flashed way too briefly to read
+Dialogue: 1,0:00:02.10,0:00:02.25,Default,,0,0,0,,intentional overlay 日本語
+Dialogue: 0,0:00:02.30,0:00:04.00,Default,,0,0,0,,touching next cue, no gap violation
+"""
+
+
+def test_qc_report_on_file(tmp_path: Any, capsys: Any) -> None:
+    inpath = tmp_path / "test.ass"
+    with inpath.open("w", encoding="utf-8") as fp:
+        fp.write(QC_TEST_ASS)
+
+    original = inpath.read_text(encoding="utf-8")
+
+    cli = Pysubs2CLI()
+    rc = cli(["--qc", str(inpath)])
+    captured = capsys.readouterr()
+
+    assert rc == 1  # violations found
+    assert "Subtitle readability QC report" in captured.out
+    assert "high_cps" in captured.out
+    assert "short_duration" in captured.out
+    assert "cross_layer" in captured.out
+    assert "touching" in captured.out
+    # QC mode must not modify the input file
+    assert inpath.read_text(encoding="utf-8") == original
+
+
+def test_qc_clean_report_exit_zero(tmp_path: Any, capsys: Any) -> None:
+    inpath = tmp_path / "test.srt"
+    with inpath.open("w", encoding="utf-8") as fp:
+        fp.write(TEST_SRT_FILE)
+
+    cli = Pysubs2CLI()
+    rc = cli(["--qc", str(inpath)])
+    captured = capsys.readouterr()
+
+    assert rc == 0
+    assert "0 violation(s)" in captured.out
+    assert "touching" in captured.out  # endpoint contact reported, not a violation
+
+
+def test_qc_custom_thresholds_and_pipe() -> None:
+    proc = subprocess.run(
+        [sys.executable, "-m", "pysubs2", "--qc",
+         "--qc-min-duration", "100", "--qc-max-cps", "10000", "--qc-min-gap", "1"],
+        input=TEST_SRT_FILE, text=True, capture_output=True,
+    )
+    assert proc.returncode == 0
+    assert "0 violation(s)" in proc.stdout
+    assert "touching" in proc.stdout
+
+
+def test_qc_missing_file(tmp_path: Any, capsys: Any) -> None:
+    cli = Pysubs2CLI()
+    rc = cli(["--qc", str(tmp_path / "does-not-exist.ass")])
+    captured = capsys.readouterr()
+    assert rc == 1
+    assert "Skipping" in captured.out

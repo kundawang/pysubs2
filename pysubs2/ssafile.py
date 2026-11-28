@@ -3,12 +3,15 @@ import logging
 from collections.abc import Iterable, Iterator, MutableSequence
 from itertools import chain
 from pathlib import Path
-from typing import Any, ClassVar, TextIO, overload
+from typing import TYPE_CHECKING, Any, ClassVar, TextIO, overload
 
 from .common import IntOrFloat, PathOrStr
 from .ssaevent import SSAEvent
 from .ssastyle import SSAStyle
 from .time import make_time, ms_to_str
+
+if TYPE_CHECKING:
+    from .qc import QCReport, QCThresholds
 
 logger = logging.getLogger(__name__)
 
@@ -454,6 +457,28 @@ class SSAFile(MutableSequence[SSAEvent]):
         Return list of events excluding SSA comment lines and lines with SSA drawing tags
         """
         return [e for e in self if e.is_text]
+
+    def readability_qc(self, thresholds: "QCThresholds | None" = None) -> "QCReport":
+        """
+        Run a readability quality check on this subtitle file.
+
+        This is a convenience wrapper around
+        :func:`pysubs2.qc.run_readability_qc()`. The check is deterministic
+        and does not modify any events -- see the function documentation
+        for the full description of the rules and the report format.
+
+        Arguments:
+            thresholds: Check configuration; sensible defaults are used
+                when omitted.
+
+        Returns:
+            QCReport
+
+        Raises:
+            ValueError: If any of the thresholds is not a positive finite number.
+        """
+        from .qc import run_readability_qc
+        return run_readability_qc(self, thresholds)
 
     def equals(self, other: "SSAFile") -> bool:
         """

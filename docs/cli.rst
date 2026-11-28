@@ -22,6 +22,23 @@ aggressive skipping, try the ``--clean`` option, which will also try to skip kar
 To handle SRT files with mixed HTML ``<tags>`` and SubStation ``{\tags}``, you can use these options:
 ``--srt-keep-html-tags --srt-keep-ssa-tags``.
 
+Readability quality control
+---------------------------
+
+To check subtitle timing and reading speed without modifying any files, use the ``--qc`` flag.
+The report flags events that are too short, exceed the maximum visible characters per second,
+have no visible text or zero duration, and pairs of visible subtitles that overlap or are too
+close. Comment lines, drawing commands and SubStation override tags are excluded from the
+measurements. The exit code is non-zero when the report contains violations::
+
+    pysubs2 --qc *.ass
+    pysubs2 --qc --qc-min-duration 800 --qc-max-cps 17 --qc-min-gap 80 subtitles.srt
+    pysubs2 --qc <my_file.srt >qc-report.txt
+
+The thresholds can be configured with ``--qc-min-duration`` (milliseconds), ``--qc-max-cps``
+(visible characters per second) and ``--qc-min-gap`` (milliseconds). Endpoint-touching cues and
+overlaps on different ASS layers are reported for information but are not counted as violations.
+
 .. warning::
     
     By default, the script works in-place; original files are overwritten. You can use the ``-o/--output-dir``

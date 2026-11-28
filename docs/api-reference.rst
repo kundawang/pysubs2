@@ -54,6 +54,14 @@ Misc methods
 .. automethod:: SSAFile.remove_miscellaneous_events
 .. automethod:: SSAFile.equals
 .. automethod:: SSAFile.sort
+.. automethod:: SSAFile.readability_qc
+
+Readability quality control
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: pysubs2.qc
+   :members:
+   :exclude-members: dataclasses_as_dict
 
 
 ``SSAEvent`` --- one subtitle

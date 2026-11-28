@@ -1,6 +1,18 @@
 Release Notes
 =============
 
+**1.9.0** --- unreleased
+
+- Added readability quality control: :meth:`pysubs2.SSAFile.readability_qc()` and the
+  :mod:`pysubs2.qc` module (:class:`~pysubs2.qc.QCThresholds`, :class:`~pysubs2.qc.QCReport`,
+  :func:`~pysubs2.qc.run_readability_qc`) produce a deterministic report of short events,
+  excessive visible characters per second, empty/zero-duration events, small gaps and
+  overlapping visible subtitles (with ``touching``, ``cross_layer``, ``unordered`` and
+  ``overlap`` classification). Comments, drawing commands and SubStation override tags are
+  excluded from the measurements; events are never modified.
+- Added ``--qc`` CLI flag with ``--qc-min-duration``, ``--qc-max-cps`` and ``--qc-min-gap``
+  options; the exit code is non-zero when violations are found.
+
 **1.8.1** --- released on 2026-03-19
 
 - TMP subtitle writer now supports newlines, patch by CK-Explorer (https://github.com/CK-Explorer)
